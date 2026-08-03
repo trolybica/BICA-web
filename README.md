@@ -1,9 +1,93 @@
 # BICA Web — Dashboard báo cáo đơn hàng COD
 
-Dashboard phân tích đơn hàng COD (tỷ lệ chốt / hủy / hoàn, top sản phẩm, sản lượng
-theo ngày, **dự báo & mô phỏng cải thiện**), **kết nối trực tiếp Pancake POS** để tự
-kéo đơn về — không cần export file thủ công. Vẫn giữ đường kéo–thả file
-`.xlsx/.csv` (export Pancake) làm phương án dự phòng.
+Bộ công cụ báo cáo đơn hàng COD (tỷ lệ **chốt / hủy / hoàn**, lý do hủy & hoàn, xếp
+hạng sản phẩm, so sánh nhân sự, cảnh báo rủi ro). Có **2 cách dùng**, chọn cái tiện:
+
+| # | Công cụ | File | Dùng khi |
+|---|---------|------|----------|
+| **A** | **Dashboard 1 file (khuyên dùng)** | [`BICA_Dashboard_ChotDon_HoanHang.html`](BICA_Dashboard_ChotDon_HoanHang.html) | Chỉ cần **mở trực tiếp** trên trình duyệt, **kéo–thả 2 file** export (chốt + hoàn). Không cần cài gì, chạy offline. |
+| A′ | Bản dev (tách vendor) | [`public/report.html`](public/report.html) | Y hệt bản A nhưng nạp `vendor/*.js` rời — dễ chỉnh sửa. |
+| **B** | App server + Pancake POS | `server.js` + `public/index.html` | Muốn **tự kéo đơn** từ Pancake POS qua API, không export thủ công. |
+
+> Bản A/A′ là kết quả của yêu cầu “dashboard chốt đơn & hoàn hàng, upload 2 file”.
+> Toàn bộ tính toán chạy **cục bộ trên trình duyệt** — dữ liệu không rời máy bạn.
+
+---
+
+## A. Dashboard 1 file — Chốt đơn & Hoàn hàng
+
+**Cách dùng:** mở `BICA_Dashboard_ChotDon_HoanHang.html` → kéo–thả (hoặc chọn) 1–2
+file export Pancake (`.xlsx`/`.csv`) → bấm **“Phân tích dữ liệu”**. Hệ thống tự nhận
+diện đâu là file chốt / file hoàn theo trạng thái, gộp lại và tính toàn bộ chỉ số.
+
+**Thư viện:** [SheetJS](https://sheetjs.com) đọc Excel/CSV, [Chart.js](https://www.chartjs.org)
+vẽ biểu đồ — đều **nhúng sẵn** trong file (offline).
+
+### Luồng xử lý dữ liệu (6 bước)
+
+```
+[1] Nạp file .xlsx/.csv (SheetJS)   →  đọc sheet đầu, trim tên cột
+        │                              (CSV đọc UTF-8, xlsx đọc nhị phân)
+        ▼
+[2] Kiểm tra cột bắt buộc            →  thiếu "Mã đơn hàng"/"Trạng thái" ⇒ CẢNH BÁO, dừng
+        ▼
+[3] Gộp đơn theo "Mã đơn hàng"       →  dòng trống mã = SP phụ ⇒ cộng số lượng, KHÔNG đếm theo dòng
+        ▼
+[4] Chuẩn hoá                        →  ngày dd/mm/yyyy, số lượng, trạng thái;
+        │                              tách lý do (Thẻ: "Cancel -"→hủy, "RTS-"→hoàn), hình thức xác nhận
+        ▼
+[5] Phân loại                        →  đơn lên sai (loại) · hủy thật · đã chốt · chưa chốt ·
+        │                              giao thành công · đang hoàn · đã hoàn
+        ▼
+[6] Tính & hiển thị                  →  KPI, biểu đồ, xếp hạng SP, so sánh nhân sự,
+                                       nhận định + cảnh báo ngưỡng màu
+```
+
+### Định nghĩa & công thức chỉ số
+
+| Chỉ số | Công thức |
+|--------|-----------|
+| **Đơn lên sai** (loại khỏi mọi tỷ lệ) | `Đã huỷ` **và** lý do ∈ {Đặt trùng đơn, Bấm nhầm} |
+| **Tổng đơn thực** | `Tổng đơn gốc − Đơn lên sai` |
+| **Đơn hủy thật** | `Đơn Đã huỷ − Đơn lên sai` |
+| **Đơn đã chốt** | trạng thái ∈ {Chờ hàng, Đã in, Đã gửi hàng, Đang giao, Đã nhận, Đã giao, Đang hoàn, Đã hoàn, Đã xác nhận} |
+| **Đơn chưa chốt** | trạng thái ∈ {Mới, Chờ xác nhận} |
+| **Tỷ lệ chốt** | `Đơn đã chốt / Tổng đơn thực × 100` |
+| **Tỷ lệ hủy** | `Đơn hủy thật / Tổng đơn thực × 100` |
+| **Đã giao thành công** | trạng thái ∈ {Đã nhận, Đã giao} |
+| **Đơn đã gửi đi** | trạng thái ∈ {Đã gửi hàng, Đang giao, Đã nhận, Đã giao, Đang hoàn, Đã hoàn} |
+| **Tỷ lệ hoàn đã chốt** | `Đã hoàn / Đơn đã chốt × 100` |
+| **Tỷ lệ hoàn tiềm năng** | `(Đã hoàn + Đang hoàn) / Đơn đã chốt × 100` |
+| **Tỷ lệ hoàn theo SP** | `(Đã hoàn + Đang hoàn của SP) / Đơn chốt của SP × 100` |
+
+Ngưỡng cảnh báo màu (chỉnh trong khối `THRESHOLDS` của file): hủy ≥15%/≥25%,
+hoàn đã chốt ≥10%/≥20%, hoàn tiềm năng ≥12%/≥22%, hoàn theo SP ≥15%/≥25%.
+
+### Mapping cột (đổi tên cột? sửa `COL` trong `<script>`)
+
+| Vai trò | Cột | Bắt buộc |
+|---|---|:---:|
+| Khóa gộp đơn | `Mã đơn hàng` | ✅ |
+| Trạng thái | `Trạng thái` | ✅ |
+| Ngày tạo đơn | `Ngày tạo đơn` | nên có |
+| Thẻ (lý do hủy/hoàn, xác nhận) | `Thẻ` | nên có |
+| Mã sản phẩm / Sản phẩm | `Mã sản phẩm` · `Sản phẩm` | nên có |
+| Số lượng · Marketer · Người xử lý · Mã vận đơn · COD | các cột cùng tên | ◻ |
+
+> Hai file có thể khác kỳ / khác giai đoạn (một file đang chốt, một file đã giao/hoàn).
+> Dashboard gắn **nhãn nguồn** để lọc riêng bằng bộ lọc “Nguồn file”. Khóa đối chiếu
+> giữa 2 file (nếu cần) là `Mã vận đơn`.
+
+> Chỉnh bản A′ (`public/report.html`) rồi chạy lại lệnh gộp để cập nhật bản 1 file A:
+> `python3 -c "..."` — hoặc đơn giản là thay 2 thẻ `<script src="vendor/...">` bằng
+> nội dung 2 file trong `public/vendor/`.
+
+---
+
+## B. App server + Pancake POS
+
+Dashboard phân tích đơn hàng COD **kết nối trực tiếp Pancake POS** để tự kéo đơn về —
+không cần export file thủ công. Vẫn giữ đường kéo–thả file `.xlsx/.csv` làm dự phòng.
 
 ## Kiến trúc
 
