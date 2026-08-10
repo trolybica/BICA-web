@@ -314,6 +314,45 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
     <div class="card"><div class="ct">🧭 Lộ trình cải thiện đề xuất <span class="sub">ưu tiên theo tác động · nhận xét cải thiện như nào</span></div><div id="roadmap"></div></div>
     <div class="foot"><span class="foot-s">Mô hình dự phóng nội bộ · giả định AOV &amp; tỷ lệ hiện tại giữ nguyên</span><span class="foot-p">Dự báo &amp; Cải thiện</span></div>
   </div>
+
+  <!-- PAGE 5 · PERIOD COMPARISON -->
+  <div class="content page" id="page-5">
+    <div class="rpt-head">
+      <div>
+        <div class="shop">🆚 So sánh với cùng kỳ trước</div>
+        <div class="period" id="cmp-period">—</div>
+      </div>
+    </div>
+    <div id="cmp-nodata" style="font-size:13px;color:var(--grey);padding:26px;text-align:center;display:none;background:var(--white);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)">Cần tối thiểu <b>4 ngày</b> có "Ngày tạo đơn" để chia kỳ này / kỳ trước và so sánh.</div>
+    <div id="cmp-body">
+      <div class="kpis" id="cmp-kpi"></div>
+      <div class="g2">
+        <div class="card"><div class="ct">📊 Phễu đơn: kỳ trước vs kỳ này</div><div class="ch h260"><canvas id="cCompare"></canvas></div></div>
+        <div class="card"><div class="ct">🎯 Tỷ lệ then chốt qua 2 kỳ</div><div id="cmp-rates"></div></div>
+      </div>
+      <div class="card"><div class="ct">🔄 Lý do hủy — dịch chuyển giữa 2 kỳ <span class="sub" id="cmp-reason-note"></span></div><div id="cmp-reasons"></div></div>
+      <div class="card"><div class="ct">🧠 Nhận xét so sánh kỳ</div><div id="cmp-insights"></div></div>
+    </div>
+    <div class="foot"><span class="foot-s">Kỳ này &amp; kỳ trước có độ dài bằng nhau · nguồn export Pancake</span><span class="foot-p">So sánh kỳ</span></div>
+  </div>
+
+  <!-- PAGE 6 · ORDER REASONS DEEP-DIVE -->
+  <div class="content page" id="page-6">
+    <div class="rpt-head">
+      <div>
+        <div class="shop">🧭 Tìm hiểu rõ lý do đơn hàng</div>
+        <div class="period">Vì sao đơn bị hủy — nhóm nguyên nhân, tác động doanh thu, nguyên nhân gốc &amp; hướng xử lý</div>
+      </div>
+    </div>
+    <div class="kpis" id="reason-kpi"></div>
+    <div class="g2">
+      <div class="card"><div class="ct">🗂 Lý do hủy theo nhóm nguyên nhân</div><div class="ch h200"><canvas id="cReasonCat"></canvas></div><div id="reason-cat-legend" style="margin-top:8px"></div></div>
+      <div class="card"><div class="ct">💸 Thất thoát doanh thu theo lý do <span class="sub">ước tính = số đơn × AOV</span></div><div id="reason-impact"></div></div>
+    </div>
+    <div class="card"><div class="ct">🔬 Phân tích chi tiết từng lý do <span class="sub">nguyên nhân gốc &amp; hướng xử lý</span></div><div id="reason-detail"></div></div>
+    <div class="card"><div class="ct">🧠 Kết luận &amp; ưu tiên xử lý</div><div id="reason-conclusion"></div></div>
+    <div class="foot"><span class="foot-s">Xu hướng so kỳ trước tính khi có đủ dữ liệu ngày</span><span class="foot-p">Lý do đơn hàng</span></div>
+  </div>
 </div>
 
 <script src="vendor/chart.umd.js"></script>
@@ -406,6 +445,7 @@ function buildMerged(chotRows,hoanRows){
   let R=chotRows?analyse(chotRows):analyse(hoanRows);R.hasChot=!!chotRows;
   if(hoanRows){const Rh=analyse(hoanRows);HKEYS.forEach(k=>R[k]=Rh[k]);R.dH0=Rh.d0;R.dH1=Rh.d1;R.hasHoan=true;}
   else{HKEYS.forEach(k=>R[k]=k.startsWith("hoanBy")?{auto:{s:0,r:0},call:{s:0,r:0},undef:{s:0,r:0}}:(k==="rtsReasons"?[]:0));R.dH0=R.d0;R.dH1=R.d1;R.hasHoan=false;}
+  R._chotRows=chotRows||hoanRows||null;R._hoanRows=hoanRows||null;
   return R;}
 const chotScore=rows=>{let c=0;for(const r of rows)if(/mới|chờ xác nhận/i.test(String(r[COL.status]||"")))c++;return rows.length?c/rows.length:0;};
 
@@ -485,7 +525,7 @@ function rateBar(label,r,s,color){const p=s?Math.min(100,r/s*100):0;const v=s?(r
 function showDrop(){$("report").style.display="none";$("drop").style.display="";$("btnReset").style.display="none";$("barSub").textContent="BICA Holdings · Kéo thả hoặc bấm 'Tải file lên' để nạp báo cáo mới";}
 
 let _activeTab=0;
-const TABS=["📊 Tổng quan","📦 Chi tiết chốt","↩ Hoàn hàng","🔍 Hoàn theo nhóm","🔮 Dự báo & Cải thiện"];
+const TABS=["📊 Tổng quan","📦 Chi tiết chốt","↩ Hoàn hàng","🔍 Hoàn theo nhóm","🔮 Dự báo & Cải thiện","🆚 So sánh kỳ trước","🧭 Lý do đơn hàng"];
 function initTabs(){
   $("tabBar").innerHTML=TABS.map((t,i)=>`<div class="tab${i===_activeTab?" active":""}" data-tab="${i}" role="button" tabindex="0">${t}</div>`).join("");
   const sel=i=>{_activeTab=i;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",+x.dataset.tab===i));document.querySelectorAll(".page").forEach((p,pi)=>p.style.display=pi===i?"block":"none");};
@@ -530,6 +570,9 @@ function build(R){
   if(callR>0&&callR<autoR*.7)gIns.good.push({t:`Confirm via call hoạt động hiệu quả (${pct(callR,1)} hoàn)`,d:`Tiếp tục và tăng tỷ lệ call xác nhận.`});
   $("insights-group").innerHTML=insightHTML(gIns);
   buildForecastTab(R);
+  const CMP=buildPeriodCompare(R);window._CMP=CMP;
+  buildCompareTab(R,CMP);
+  buildReasonsTab(R,CMP);
   window._R=R;$("report").style.display="";$("drop").style.display="none";$("btnReset").style.display="";
   initTabs();}
 
@@ -601,6 +644,104 @@ function roadmapHTML(R,F){
   items.sort((a,b)=>a.p-b.p);
   if(!items.length)return"<div style='font-size:13px;color:var(--grey)'>Các chỉ số đang trong ngưỡng tốt — duy trì quy trình hiện tại và theo dõi tuần tới.</div>";
   return items.map((x,i)=>`<div class="road"><div class="rh"><span class="pill" style="margin-right:8px">Ưu tiên ${i+1}</span>${esc(x.h)}</div><div class="rm">${x.m}</div><span class="rimpact">📈 Tác động: ${x.impact}</span></div>`).join("");
+}
+
+// ============ PERIOD COMPARISON ENGINE ============
+function dkStr(v){if(v instanceof Date)return isNaN(v)?null:v.getFullYear()+"-"+pad(v.getMonth()+1)+"-"+pad(v.getDate());const s=String(v||"").trim();if(!s)return null;const d=new Date(s);return isNaN(d)?null:d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+function periodWindows(days){const n=days.length;if(n<4)return null;const k=Math.floor(n/2);const cur=days.slice(n-k),prev=days.slice(n-2*k,n-k);const bk=a=>({from:a[0].date,to:a[a.length-1].date,fromKey:dkStr(a[0].date),toKey:dkStr(a[a.length-1].date),days:a.length});return{k,cur:bk(cur),prev:bk(prev),curDays:cur,prevDays:prev};}
+function funnelAgg(slice){let tot=0,eff=0,pend=0,huy=0;for(const d of slice){tot+=d.tot;eff+=d.eff;pend+=d.pend;huy+=d.huy;}return{tot,eff,pend,huy,chotRate:tot?eff/tot*100:0,cancelRate:tot?huy/tot*100:0};}
+function revInRange(rows,w){if(!rows)return null;let s=0;const isCancel=x=>/đã hu[ỷỳủ]/i.test(String(x||""));for(const o of rows){const key=dkStr(o[COL.date]);if(!key||key<w.fromKey||key>w.toKey)continue;if(isError(String(o[COL.tag]||"")))continue;const st=o[COL.status];if(isCancel(st)||isPending(st))continue;s+=parseFloat(String(o[COL.rev]||"0").replace(/[^0-9.-]/g,""))||0;}return s;}
+function reasonsInRange(rows,w){if(!rows)return null;const cnt={};const isCancel=x=>/đã hu[ỷỳủ]/i.test(String(x||""));for(const o of rows){const key=dkStr(o[COL.date]);if(!key||key<w.fromKey||key>w.toKey)continue;const tag=String(o[COL.tag]||"");if(isError(tag))continue;if(isCancel(o[COL.status])){const r=reasonLabel(tag);cnt[r]=(cnt[r]||0)+1;}}return Object.entries(cnt).sort((a,b)=>b[1]-a[1]);}
+function splitReasons(reasons,part,total){if(!reasons||!total)return[];const f=part/total;return reasons.map(([r,n])=>[r,Math.round(n*f)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);}
+function buildPeriodCompare(R){
+  const days=(R.daily||[]).slice().sort((a,b)=>a.date-b.date);
+  const w=periodWindows(days);if(!w)return{ok:false};
+  const cur=funnelAgg(w.curDays),prev=funnelAgg(w.prevDays);
+  const rvC=revInRange(R._chotRows,w.cur),rvP=revInRange(R._chotRows,w.prev);
+  cur.rev=rvC!=null?rvC:cur.eff*(R.aov||0);prev.rev=rvP!=null?rvP:prev.eff*(R.aov||0);
+  cur.aov=cur.eff?cur.rev/cur.eff:0;prev.aov=prev.eff?prev.rev/prev.eff:0;
+  let rc=reasonsInRange(R._chotRows,w.cur),rp=reasonsInRange(R._chotRows,w.prev),est=false;
+  if(!rc||!rp||(!rc.length&&!rp.length)){est=true;const tot=prev.huy+cur.huy;rp=splitReasons(R.reasons,prev.huy,tot);rc=splitReasons(R.reasons,cur.huy,tot);}
+  return{ok:true,est,w,cur,prev,reasonsPrev:rp||[],reasonsCur:rc||[]};
+}
+function delta(cur,prev){const a=cur-prev;const p=prev?a/prev*100:(cur?100:0);return{a,p,dir:a>0?"up":a<0?"dn":"fl"};}
+function pillD(d,inv){const good=inv?d.a<0:d.a>0;const cls=d.dir==="fl"?"fl":(good?"up":"dn");const arr=d.dir==="up"?"▲":d.dir==="dn"?"▼":"▬";return`<span class="trend ${cls}" style="padding:1px 6px">${arr} ${Math.abs(d.p).toFixed(1)}%</span>`;}
+function cmpKPI(l,cv,pv,d,inv,c){return`<div class="kpi ${c||""}"><div class="kl">${esc(l)}</div><div class="kv tnum ${c||""}">${cv}</div><div class="kx">${pillD(d,inv)} <span style="color:var(--grey)">· kỳ trước ${pv}</span></div></div>`;}
+function cmpRate(name,pv,cv,color,inv){const d=delta(cv,pv);return`<div style="margin-bottom:15px"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px"><span style="font-weight:700">${esc(name)}</span>${pillD(d,inv)}</div><div class="rrow" style="margin-bottom:6px"><div class="rlbl" style="width:74px">Kỳ trước</div><div class="rtrack"><div class="rfill" style="width:${Math.min(100,pv).toFixed(1)}%;background:var(--grey)"></div></div><div class="rval tnum"><b>${pv.toFixed(1)}%</b></div></div><div class="rrow"><div class="rlbl" style="width:74px">Kỳ này</div><div class="rtrack"><div class="rfill" style="width:${Math.min(100,cv).toFixed(1)}%;background:${color}"></div></div><div class="rval tnum"><b>${cv.toFixed(1)}%</b></div></div></div>`;}
+function buildCompareTab(R,CMP){
+  if(!CMP||!CMP.ok){$("cmp-nodata").style.display="block";$("cmp-body").style.display="none";$("cmp-period").textContent="Chưa đủ dữ liệu ngày";return;}
+  $("cmp-nodata").style.display="none";$("cmp-body").style.display="";
+  const {cur,prev,w}=CMP;
+  $("cmp-period").textContent=`Kỳ trước ${fmtD(w.prev.from)}–${fmtD(w.prev.to)} (${w.prev.days} ngày)  ·  Kỳ này ${fmtD(w.cur.from)}–${fmtD(w.cur.to)} (${w.cur.days} ngày)`;
+  const dTot=delta(cur.tot,prev.tot),dEff=delta(cur.eff,prev.eff),dHuy=delta(cur.cancelRate,prev.cancelRate),dRev=delta(cur.rev,prev.rev);
+  $("cmp-kpi").innerHTML=[
+    cmpKPI("Tổng đơn",cur.tot.toLocaleString(),prev.tot.toLocaleString(),dTot,false,""),
+    cmpKPI("Đơn chốt",cur.eff.toLocaleString(),prev.eff.toLocaleString(),dEff,false,"t"),
+    cmpKPI("Tỷ lệ hủy",pct(cur.cancelRate,1),pct(prev.cancelRate,1),dHuy,true,cur.cancelRate>prev.cancelRate?"r":""),
+    cmpKPI("Doanh thu",money(cur.rev),money(prev.rev),dRev,false,"b"),
+  ].join("");
+  _charts.push(new Chart($("cCompare"),{type:"bar",data:{labels:["Tổng đơn","Đã chốt","Chờ XN","Hủy"],datasets:[
+    {label:"Kỳ trước",data:[prev.tot,prev.eff,prev.pend,prev.huy],backgroundColor:cssv("--grey"),borderRadius:4},
+    {label:"Kỳ này",data:[cur.tot,cur.eff,cur.pend,cur.huy],backgroundColor:cssv("--teal"),borderRadius:4}
+  ]},options:{animation:false,responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"top",labels:{boxWidth:12,font:{size:11}}}},scales:{x:{grid:{display:false}},y:{grid:{color:cssv("--line")},ticks:{precision:0},beginAtZero:true}}}}));
+  $("cmp-rates").innerHTML=cmpRate("Tỷ lệ chốt",prev.chotRate,cur.chotRate,"var(--teal)",false)+cmpRate("Tỷ lệ hủy",prev.cancelRate,cur.cancelRate,"var(--red)",true);
+  const keys=[...new Set([...CMP.reasonsPrev.map(x=>x[0]),...CMP.reasonsCur.map(x=>x[0])])];
+  const mp=Object.fromEntries(CMP.reasonsPrev),mc=Object.fromEntries(CMP.reasonsCur);
+  const rowsR=keys.map(k=>({r:k,p:mp[k]||0,c:mc[k]||0})).sort((a,b)=>b.c-a.c);
+  $("cmp-reason-note").textContent=CMP.est?"· ước lượng theo tỷ trọng (dữ liệu mẫu chưa gắn ngày cho từng lý do)":"";
+  $("cmp-reasons").innerHTML=rowsR.length?`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr style="text-align:left;color:var(--grey);font-size:10px;text-transform:uppercase;letter-spacing:.5px"><th style="padding:6px 8px">Lý do hủy</th><th style="padding:6px 8px;text-align:right">Kỳ trước</th><th style="padding:6px 8px;text-align:right">Kỳ này</th><th style="padding:6px 8px;text-align:right">Thay đổi</th></tr></thead><tbody>${rowsR.map(x=>{const d=x.c-x.p;const good=d<0;const cls=d===0?"fl":(good?"up":"dn");const arr=d>0?"▲":d<0?"▼":"▬";return`<tr style="border-top:1px solid var(--line)"><td style="padding:7px 8px">${esc(x.r)}</td><td style="padding:7px 8px;text-align:right" class="tnum">${x.p}</td><td style="padding:7px 8px;text-align:right;font-weight:700" class="tnum">${x.c}</td><td style="padding:7px 8px;text-align:right"><span class="trend ${cls}" style="padding:1px 6px">${arr} ${d>0?"+":""}${d}</span></td></tr>`;}).join("")}</tbody></table></div>`:"<div style='color:var(--grey);font-size:12px'>Chưa có lý do hủy nào trong 2 kỳ.</div>";
+  const ci=[];
+  if(dEff.dir!=="fl")ci.push({k:dEff.a>0?"g":"w",t:`Đơn chốt ${dEff.a>0?"tăng":"giảm"} ${Math.abs(dEff.p).toFixed(1)}% so kỳ trước`,d:`Từ ${prev.eff.toLocaleString()} → ${cur.eff.toLocaleString()} đơn (${dEff.a>0?"+":""}${dEff.a}).`});
+  if(Math.abs(dHuy.a)>=0.3)ci.push({k:dHuy.a<0?"g":"u",t:`Tỷ lệ hủy ${dHuy.a<0?"giảm":"tăng"} ${Math.abs(dHuy.a).toFixed(1)} điểm %`,d:`Từ ${pct(prev.cancelRate,1)} → ${pct(cur.cancelRate,1)}.`,a:dHuy.a>0?"Rà soát nhóm lý do hủy đang tăng ở bảng trên":null});
+  const rise=rowsR.map(x=>({r:x.r,d:x.c-x.p})).sort((a,b)=>b.d-a.d)[0];
+  if(rise&&rise.d>0)ci.push({k:"w",t:`Lý do "${rise.r}" tăng mạnh nhất (+${rise.d} đơn)`,d:`Đây là nguyên nhân hủy leo thang nhanh nhất giữa 2 kỳ.`,a:suggestSolution(rise.r)});
+  if(dRev.dir!=="fl")ci.push({k:dRev.a>0?"g":"w",t:`Doanh thu ${dRev.a>0?"tăng":"giảm"} ${Math.abs(dRev.p).toFixed(1)}%`,d:`Từ ${money(prev.rev)} → ${money(cur.rev)}.`});
+  $("cmp-insights").innerHTML=ci.map(x=>{const ic=x.k==="u"?"🚨":x.k==="w"?"⚠️":"✅";return`<div class="insight ${x.k}"><div class="it">${ic} ${esc(x.t)}</div><div class="id">${esc(x.d)}</div>${x.a?`<span class="ia">→ ${esc(x.a)}</span>`:""}</div>`;}).join("")||"<div style='color:var(--grey);font-size:13px'>Hai kỳ tương đương nhau — chưa có thay đổi đáng kể.</div>";
+}
+
+// ============ ORDER-REASONS DEEP-DIVE ENGINE ============
+const REASON_CAT=[
+  [["không liên hệ","no answer","không nghe","không liên","ติดต่อไม่ได้","ไม่รับสาย"],"Liên hệ / CSKH","var(--blue)"],
+  [["từ chối","refus","ปฏิเสธ"],"Khách từ chối","var(--red)"],
+  [["đổi ý","change of mind","chưa quyết","undecided"],"Tâm lý khách","var(--amber)"],
+  [["trùng","double","bấm nhầm","accidentally"],"Đặt trùng / Thao tác","var(--violet)"],
+  [["thiếu thông tin","lack of information","sai địa chỉ","address"],"Thông tin đơn","var(--teal)"],
+  [["hết hàng","out of stock","stock"],"Sản phẩm / Kho","var(--red)"],
+];
+function reasonCategory(r){const l=String(r).toLowerCase();for(const[k,name,c]of REASON_CAT)if(k.some(x=>l.includes(x)))return[name,c];return["Lý do khác","var(--grey)"];}
+const ROOTCAUSE=[
+  [["không liên hệ","no answer","không nghe","không liên"],"SĐT sai/không nghe máy, gọi sai khung giờ, hoặc khách đã quên đơn. Thường do lead kém chất lượng hoặc chốt đơn quá nhanh chưa xác minh số."],
+  [["từ chối","refus"],"Khách đổi ý khi shipper tới, phí ship/giá cao hơn kỳ vọng, hoặc không nhớ đã đặt. Liên quan tới thời gian giao lâu làm nguội nhu cầu."],
+  [["đổi ý","change of mind","chưa quyết","undecided"],"Quyết định mua bốc đồng, thiếu cam kết. Khoảng cách từ lúc chốt đến lúc giao dài làm khách nguội."],
+  [["trùng","double","bấm nhầm","accidentally"],"Khách bấm đặt nhiều lần hoặc hệ thống tạo đơn trùng — lỗi thao tác trên landing/ads hoặc quy trình nhập đơn."],
+  [["thiếu thông tin","lack of information","địa chỉ","address"],"Đơn thiếu SĐT/địa chỉ, không đủ dữ kiện để giao. Do form thu thập lỏng hoặc nhập liệu vội."],
+  [["hết hàng","out of stock","stock"],"Tồn kho không cập nhật realtime, bán vượt tồn."],
+];
+function rootCause(r){const l=String(r).toLowerCase();for(const[k,v]of ROOTCAUSE)if(k.some(x=>l.includes(x)))return v;return"Cần bóc tách thêm để xác định nguyên nhân gốc — yêu cầu CSKH ghi rõ lý do khi tiếp xúc khách.";}
+function cssvOr(v){return typeof v==="string"&&v.startsWith("var(")?cssv(v.slice(4,-1)):v;}
+function trendTag(cv,pv){const d=cv-pv;if(d===0)return`<span class="trend fl" style="padding:0 5px">▬</span>`;const good=d<0;return`<span class="trend ${good?"up":"dn"}" style="padding:0 5px">${d>0?"▲ +":"▼ "}${d}</span>`;}
+function buildReasonsTab(R,CMP){
+  const reasons=R.reasons||[];const tot=reasons.reduce((a,b)=>a+b[1],0)||0;const aov=R.aov||0;
+  const has=CMP&&CMP.ok;const mp=has?Object.fromEntries(CMP.reasonsPrev):{},mc=has?Object.fromEntries(CMP.reasonsCur):{};
+  const cat={};for(const[r,n]of reasons){const[name,c]=reasonCategory(r);if(!cat[name])cat[name]={n:0,c};cat[name].n+=n;}
+  const catArr=Object.entries(cat).sort((a,b)=>b[1].n-a[1].n);const topCat=catArr[0];
+  $("reason-kpi").innerHTML=[
+    `<div class="kpi r"><div class="kl">Tổng đơn hủy</div><div class="kv r tnum">${tot.toLocaleString()}</div><div class="kx">có lý do ghi nhận</div></div>`,
+    `<div class="kpi"><div class="kl">Nhóm nguyên nhân lớn nhất</div><div class="kv" style="font-size:16px">${topCat?esc(topCat[0]):"—"}</div><div class="kx">${topCat&&tot?Math.round(topCat[1].n/tot*100)+"% tổng hủy":""}</div></div>`,
+    `<div class="kpi b"><div class="kl">DT thất thoát ước tính</div><div class="kv b tnum">${money(tot*aov)}</div><div class="kx">${tot} đơn × AOV ${money(aov)}</div></div>`,
+    `<div class="kpi"><div class="kl">Lý do #1</div><div class="kv" style="font-size:16px">${reasons[0]?esc(reasons[0][0]):"—"}</div><div class="kx">${reasons[0]&&tot?Math.round(reasons[0][1]/tot*100)+"% ("+reasons[0][1]+" đơn)":""}</div></div>`,
+  ].join("");
+  if(catArr.length){_charts.push(new Chart($("cReasonCat"),{type:"doughnut",data:{labels:catArr.map(x=>x[0]),datasets:[{data:catArr.map(x=>x[1].n),backgroundColor:catArr.map(x=>cssvOr(x[1].c)),borderColor:cssv("--white"),borderWidth:2}]},options:{animation:false,responsive:true,maintainAspectRatio:false,cutout:"60%",plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.label}: ${c.parsed} (${(c.parsed/tot*100).toFixed(1)}%)`}}}}}));
+    $("reason-cat-legend").innerHTML=catArr.map(x=>`<div style="display:flex;align-items:center;gap:7px;margin-bottom:4px"><span style="width:9px;height:9px;border-radius:50%;background:${cssvOr(x[1].c)};display:inline-block;flex-shrink:0"></span><span style="font-size:11.5px;flex:1">${esc(x[0])}</span><span style="font-size:11.5px;font-weight:700" class="tnum">${x[1].n} (${(x[1].n/tot*100).toFixed(0)}%)</span></div>`).join("");}
+  else $("reason-cat-legend").innerHTML="";
+  const maxN=reasons[0]?reasons[0][1]:1;
+  $("reason-impact").innerHTML=reasons.slice(0,7).map(([r,n])=>`<div style="margin-bottom:11px"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span>${esc(r)}</span><b class="tnum">${money(n*aov)}</b></div><div style="height:7px;background:var(--line);border-radius:4px"><div style="height:100%;width:${Math.min(100,n/maxN*100).toFixed(1)}%;background:var(--blue);border-radius:4px"></div></div></div>`).join("")||"<div style='color:var(--grey);font-size:12px'>Chưa có dữ liệu.</div>";
+  $("reason-detail").innerHTML=reasons.slice(0,6).map(([r,n])=>{const[cn,cc]=reasonCategory(r);const share=tot?(n/tot*100).toFixed(1):"0";const trend=has?trendTag(mc[r]||0,mp[r]||0):"";return`<div style="border:1px solid var(--line);border-radius:10px;padding:13px 15px;margin-bottom:11px;background:var(--surface-2)"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:7px"><div style="display:flex;align-items:center;gap:9px"><span style="width:10px;height:10px;border-radius:50%;background:${cssvOr(cc)};display:inline-block;flex-shrink:0"></span><b style="font-size:13.5px">${esc(r)}</b><span class="pill">${esc(cn)}</span></div><div style="font-size:12px;color:var(--slate)"><b class="tnum">${n}</b> đơn · ${share}% ${trend}</div></div><div style="font-size:12px;color:var(--slate);margin-bottom:6px"><b style="color:var(--ink)">Nguyên nhân gốc:</b> ${esc(rootCause(r))}</div><div style="font-size:12px;color:var(--ink);background:var(--white);border:1px solid var(--line);padding:8px 11px;border-radius:7px"><b style="color:var(--teal)">→ Hướng xử lý:</b> ${esc(suggestSolution(r))}</div></div>`;}).join("")||"<div style='color:var(--grey);font-size:13px'>Chưa có dữ liệu lý do hủy.</div>";
+  const concl=[];
+  if(topCat&&tot)concl.push(`Nhóm <b>${esc(topCat[0])}</b> chiếm <b>${Math.round(topCat[1].n/tot*100)}%</b> tổng đơn hủy — điểm rò rỉ lớn nhất, cần dồn nguồn lực xử lý trước.`);
+  if(reasons[0])concl.push(`Lý do đơn lẻ lớn nhất "<b>${esc(reasons[0][0])}</b>" gây thất thoát ước tính <b>${money(reasons[0][1]*aov)}</b>.`);
+  if(has){const keys=[...new Set([...CMP.reasonsPrev.map(x=>x[0]),...CMP.reasonsCur.map(x=>x[0])])];const rise=keys.map(k=>({r:k,d:(mc[k]||0)-(mp[k]||0)})).sort((a,b)=>b.d-a.d)[0];if(rise&&rise.d>0)concl.push(`So với kỳ trước, lý do "<b>${esc(rise.r)}</b>" đang tăng <b>(+${rise.d})</b> — ưu tiên chặn đà tăng trong kỳ tới.`);}
+  $("reason-conclusion").innerHTML=concl.length?concl.map(x=>`<div class="insight w" style="margin-bottom:8px"><div class="id" style="font-size:12.5px;color:var(--ink)">${x}</div></div>`).join(""):"<div style='color:var(--grey);font-size:13px'>Chưa đủ dữ liệu để kết luận.</div>";
 }
 
 // ============ FILE PROCESSING ============
